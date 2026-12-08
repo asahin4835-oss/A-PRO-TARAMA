@@ -1,5 +1,5 @@
 import streamlit as st
-import borsapy as bp
+import yfinance as yf
 import pandas as pd
 import numpy as np
 
@@ -69,9 +69,11 @@ def gunluk_tarama():
     sonuclar = []
     for h in hisseler:
         try:
-            t = bp.Ticker(h)
-            df = t.history(period="3mo", interval="1d")
+            # yfinance ile veri çekme (.IS uzantısı eklendi)
+            df = yf.download(h + ".IS", period="3mo", interval="1d", progress=False, multi_level_index=False)
+            
             if df is not None and len(df) > 21:
+                # SMA ve ATR Hesaplamaları
                 df['SMA'] = df['Close'].rolling(20).mean()
                 df['High-Low'] = df['High'] - df['Low']
                 df['High-PC'] = abs(df['High'] - df['Close'].shift(1))
@@ -81,16 +83,23 @@ def gunluk_tarama():
                 df['ATR_Stop'] = df['Close'] - (df['ATR'] * 1.5)
                 df['Vol_SMA'] = df['Volume'].rolling(20).mean()
                 
-                f = df['Close'].iloc[-1]
-                sma = df['SMA'].iloc[-1]
-                atr_stop = df['ATR_Stop'].iloc[-1]
-                hacim = df['Volume'].iloc[-1]
-                vol_ort = df['Vol_SMA'].iloc[-1]
+                # Son günün verileri
+                f = df['Close'].iloc[-1].item()
+                sma = df['SMA'].iloc[-1].item()
+                atr_stop = df['ATR_Stop'].iloc[-1].item()
+                hacim = df['Volume'].iloc[-1].item()
+                vol_ort = df['Vol_SMA'].iloc[-1].item()
                 
+                # A PRO BASİT Kuralı
                 if f > sma and atr_stop > sma:
                     hacim_durumu = "Hacimli" if hacim > vol_ort else "Hacimsiz"
-                    sonuclar.append({"Hisse": h, "Fiyat": round(f, 2), "ATRStop": round(atr_stop, 2), "Durum": f"✅ YEŞİL OK ({hacim_durumu})"})
-        except:
+                    sonuclar.append({
+                        "Hisse": h, 
+                        "Fiyat": round(f, 2), 
+                        "ATRStop": round(atr_stop, 2), 
+                        "Durum": f"✅ YEŞİL OK ({hacim_durumu})"
+                    })
+        except Exception as e:
             continue
     return sonuclar
 
@@ -104,7 +113,7 @@ if btn_gunluk:
             st.warning("Kriterlere uyan hisse bulunamadı.")
 
 if btn_haftalik:
-    st.info("Haftalık Tarama Modülü (borsapy ile) hazırlanıyor...")
+    st.info("Haftalık Tarama Modülü hazırlanıyor...")
     
 if btn_akilli:
     st.success("Akıllı Tarama (Günlük + Haftalık + Hacim) Modülü hazırlanıyor...")
